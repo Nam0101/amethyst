@@ -28,6 +28,8 @@ import androidx.core.content.edit
 import com.vitorpamplona.amethyst.model.AccountSettings
 import com.vitorpamplona.amethyst.model.TopFilter
 import com.vitorpamplona.amethyst.model.UiSettings
+import com.vitorpamplona.amethyst.model.nip47WalletConnect.NwcWalletEntry
+import com.vitorpamplona.amethyst.model.nip47WalletConnect.NwcWalletEntryNorm
 import com.vitorpamplona.amethyst.service.checkNotInMainThread
 import com.vitorpamplona.amethyst.ui.actions.mediaServers.DEFAULT_MEDIA_SERVERS
 import com.vitorpamplona.amethyst.ui.actions.mediaServers.ServerName
@@ -96,7 +98,9 @@ private object PrefKeys {
     const val DEFAULT_STORIES_FOLLOW_LIST = "defaultStoriesFollowList"
     const val DEFAULT_NOTIFICATION_FOLLOW_LIST = "defaultNotificationFollowList"
     const val DEFAULT_DISCOVERY_FOLLOW_LIST = "defaultDiscoveryFollowList"
-    const val ZAP_PAYMENT_REQUEST_SERVER = "zapPaymentServer"
+    const val ZAP_PAYMENT_REQUEST_SERVER = "zapPaymentServer" // legacy, kept for migration
+    const val NWC_WALLETS = "nwcWallets"
+    const val DEFAULT_NWC_WALLET_ID = "defaultNwcWalletId"
     const val LATEST_USER_METADATA = "latestUserMetadata"
     const val LATEST_CONTACT_LIST = "latestContactList"
     const val LATEST_DM_RELAY_LIST = "latestDMRelayList"
@@ -330,7 +334,18 @@ object LocalPreferences {
                     putString(PrefKeys.DEFAULT_NOTIFICATION_FOLLOW_LIST, JsonMapper.toJson(settings.defaultNotificationFollowList.value))
                     putString(PrefKeys.DEFAULT_DISCOVERY_FOLLOW_LIST, JsonMapper.toJson(settings.defaultDiscoveryFollowList.value))
 
-                    putOrRemove(PrefKeys.ZAP_PAYMENT_REQUEST_SERVER, settings.zapPaymentRequest.value?.denormalize())
+                    val walletEntries = settings.nwcWallets.value.mapNotNull { it.denormalize() }
+                    if (walletEntries.isNotEmpty()) {
+                        putString(PrefKeys.NWC_WALLETS, JsonMapper.toJson(walletEntries))
+                    } else {
+                        remove(PrefKeys.NWC_WALLETS)
+                    }
+                    settings.defaultNwcWalletId.value?.let {
+                        putString(PrefKeys.DEFAULT_NWC_WALLET_ID, it)
+                    } ?: remove(PrefKeys.DEFAULT_NWC_WALLET_ID)
+
+                    // Remove legacy key after migration
+                    remove(PrefKeys.ZAP_PAYMENT_REQUEST_SERVER)
 
                     putOrRemove(PrefKeys.LATEST_CONTACT_LIST, settings.backupContactList)
 
@@ -462,7 +477,37 @@ object LocalPreferences {
                     val defaultNotificationFollowList = parseOrNull<TopFilter>(PrefKeys.DEFAULT_NOTIFICATION_FOLLOW_LIST) ?: TopFilter.Global
                     val defaultDiscoveryFollowList = parseOrNull<TopFilter>(PrefKeys.DEFAULT_DISCOVERY_FOLLOW_LIST) ?: TopFilter.Global
 
-                    val zapPaymentRequestServer = parseOrNull<Nip47WalletConnect.Nip47URI>(PrefKeys.ZAP_PAYMENT_REQUEST_SERVER)
+                    // Load multi-wallet entries (new format)
+                    val nwcWalletEntries = parseOrNull<List<NwcWalletEntry>>(PrefKeys.NWC_WALLETS)
+                    val defaultNwcWalletId = getString(PrefKeys.DEFAULT_NWC_WALLET_ID, null)
+
+                    // Migration: convert legacy single wallet to multi-wallet format
+                    val nwcWallets: List<NwcWalletEntryNorm>
+                    val resolvedDefaultWalletId: String?
+                    if (nwcWalletEntries != null && nwcWalletEntries.isNotEmpty()) {
+                        nwcWallets = nwcWalletEntries.mapNotNull { it.normalize() }
+                        resolvedDefaultWalletId = defaultNwcWalletId ?: nwcWallets.firstOrNull()?.id
+                    } else {
+                        val legacyUri = parseOrNull<Nip47WalletConnect.Nip47URI>(PrefKeys.ZAP_PAYMENT_REQUEST_SERVER)
+                        val legacyNorm = legacyUri?.normalize()
+                        if (legacyNorm != null) {
+                            val migrated =
+                                NwcWalletEntryNorm(
+                                    id =
+                                        java.util.UUID
+                                            .randomUUID()
+                                            .toString(),
+                                    name = "Wallet",
+                                    uri = legacyNorm,
+                                )
+                            nwcWallets = listOf(migrated)
+                            resolvedDefaultWalletId = migrated.id
+                        } else {
+                            nwcWallets = emptyList()
+                            resolvedDefaultWalletId = null
+                        }
+                    }
+
                     val defaultFileServer = parseOrNull<ServerName>(PrefKeys.DEFAULT_FILE_SERVER) ?: DEFAULT_MEDIA_SERVERS[0]
                     val stripLocationOnUpload = getBoolean(PrefKeys.STRIP_LOCATION_ON_UPLOAD, true)
 
@@ -512,7 +557,8 @@ object LocalPreferences {
                         defaultStoriesFollowList = MutableStateFlow(defaultStoriesFollowList),
                         defaultNotificationFollowList = MutableStateFlow(defaultNotificationFollowList),
                         defaultDiscoveryFollowList = MutableStateFlow(defaultDiscoveryFollowList),
-                        zapPaymentRequest = MutableStateFlow(zapPaymentRequestServer?.normalize()),
+                        nwcWallets = MutableStateFlow(nwcWallets),
+                        defaultNwcWalletId = MutableStateFlow(resolvedDefaultWalletId),
                         hideDeleteRequestDialog = hideDeleteRequestDialog,
                         hideBlockAlertDialog = hideBlockAlertDialog,
                         hideNIP17WarningDialog = hideNIP17WarningDialog,
