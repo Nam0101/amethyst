@@ -378,7 +378,9 @@ class AccountViewModel(
             } else {
                 if (settings.isCompleteUIMode()) {
                     // Tracked broadcasting with progress feedback
-                    account.createReactionEvent(note, reaction)?.let { (event, relays) ->
+                    val tracked = account.createReactionEvent(note, reaction)
+                    if (tracked != null) {
+                        val (event, relays) = tracked
                         broadcastTracker.trackBroadcast(
                             event = event,
                             relays = relays,
@@ -386,6 +388,9 @@ class AccountViewModel(
                         )
 
                         account.consumeReactionEvent(event)
+                    } else {
+                        // NIP-17 private groups don't support tracked mode, fall back to fire-and-forget
+                        account.reactTo(note, reaction)
                     }
                 } else {
                     // Fire-and-forget (original behavior)
