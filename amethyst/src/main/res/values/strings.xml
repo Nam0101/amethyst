@@ -600,6 +600,10 @@
     <string name="follow_list_chess">Chess</string>
     <string name="follow_list_mute_list">Mute List</string>
 
+    <string name="mute_list_section_title">Mute List</string>
+    <string name="mute_list_section_explainer">Users and words you have muted</string>
+    <string name="mute_list_description">Users and words you have muted privately or publicly</string>
+
     <string name="follow_sets">Follow Lists</string>
     <string name="follow_sets_explainer">These are follow lists designed for your own usage. You can follow users privately or publicly</string>
     <string name="labeled_bookmarks">Labeled Bookmarks</string>

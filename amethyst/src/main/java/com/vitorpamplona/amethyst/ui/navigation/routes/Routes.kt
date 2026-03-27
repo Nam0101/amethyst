@@ -112,6 +112,8 @@ sealed class Route {
 
     @Serializable object Lists : Route()
 
+    @Serializable object MyMuteListView : Route()
+
     @Serializable data class MyPeopleListView(
         val dTag: String,
     ) : Route()

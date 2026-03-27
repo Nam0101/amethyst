@@ -52,13 +52,14 @@ fun ListOfPeopleListsScreen(
     val pack: FollowPackViewModel = viewModel()
     pack.init(accountViewModel)
 
-    ListOfPeopleListsScreen(list, pack, nav)
+    ListOfPeopleListsScreen(list, pack, accountViewModel, nav)
 }
 
 @Composable
 fun ListOfPeopleListsScreen(
     list: PeopleListViewModel,
     pack: FollowPackViewModel,
+    accountViewModel: AccountViewModel,
     nav: INav,
 ) {
     Scaffold(
@@ -73,7 +74,7 @@ fun ListOfPeopleListsScreen(
                     bottom = paddingValues.calculateBottomPadding(),
                 ).fillMaxHeight(),
         ) {
-            AllPeopleListFeedView(list, pack, nav)
+            AllPeopleListFeedView(list, pack, accountViewModel, nav)
         }
     }
 }

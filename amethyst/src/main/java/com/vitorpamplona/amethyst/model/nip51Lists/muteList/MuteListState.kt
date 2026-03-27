@@ -20,10 +20,13 @@
  */
 package com.vitorpamplona.amethyst.model.nip51Lists.muteList
 
+import com.vitorpamplona.amethyst.model.Account
 import com.vitorpamplona.amethyst.model.AccountSettings
 import com.vitorpamplona.amethyst.model.LocalCache
 import com.vitorpamplona.amethyst.model.Note
 import com.vitorpamplona.amethyst.model.NoteState
+import com.vitorpamplona.amethyst.model.User
+import com.vitorpamplona.amethyst.model.nip51Lists.peopleList.PeopleList
 import com.vitorpamplona.quartz.nip01Core.signers.NostrSigner
 import com.vitorpamplona.quartz.nip51Lists.muteList.MuteListEvent
 import com.vitorpamplona.quartz.nip51Lists.muteList.tags.MuteTag
@@ -72,6 +75,72 @@ class MuteListState(
                 SharingStarted.Eagerly,
                 emptyList(),
             )
+
+    suspend fun toUI(muteListEvent: MuteListEvent): PeopleList {
+        val publicMutes = muteListEvent.publicMutes()
+        val privateMutes = muteListEvent.privateMutes(signer) ?: emptyList()
+
+        val publicUserIds = publicMutes.filterIsInstance<UserTag>().map { it.pubKey }.toSet()
+        val privateUserIds = privateMutes.filterIsInstance<UserTag>().map { it.pubKey }.toSet()
+
+        val publicUsers = cache.load(publicUserIds)
+        val privateUsers = cache.load(privateUserIds)
+
+        return PeopleList(
+            identifierTag = MuteListEvent.FIXED_D_TAG,
+            title = MuteListEvent.ALT,
+            description = null,
+            image = null,
+            privateMembers = privateUsers,
+            publicMembers = publicUsers,
+        )
+    }
+
+    val uiListFlow: StateFlow<PeopleList?> =
+        getMuteListFlow()
+            .map { noteState ->
+                (noteState.note.event as? MuteListEvent)?.let { toUI(it) }
+            }.onStart {
+                emit((muteListNote.event as? MuteListEvent)?.let { toUI(it) })
+            }.flowOn(Dispatchers.IO)
+            .stateIn(scope, SharingStarted.Eagerly, null)
+
+    suspend fun addUserToMuteList(
+        user: User,
+        isPrivate: Boolean,
+        account: Account,
+    ) {
+        val event =
+            if (isPrivate) {
+                hideUser(user.pubkeyHex)
+            } else {
+                val muteList = getMuteList()
+                if (muteList != null) {
+                    MuteListEvent.add(
+                        earlierVersion = muteList,
+                        mute = UserTag(user.pubkeyHex, user.bestRelayHint()),
+                        isPrivate = false,
+                        signer = signer,
+                    )
+                } else {
+                    MuteListEvent.create(
+                        mute = UserTag(user.pubkeyHex, user.bestRelayHint()),
+                        isPrivate = false,
+                        signer = signer,
+                    )
+                }
+            }
+        account.sendMyPublicAndPrivateOutbox(event)
+    }
+
+    suspend fun removeUserFromMuteList(
+        user: User,
+        account: Account,
+    ) {
+        showUser(user.pubkeyHex)?.let { event ->
+            account.sendMyPublicAndPrivateOutbox(event)
+        }
+    }
 
     suspend fun hideUser(pubkeyHex: String): MuteListEvent {
         val muteList = getMuteList()
