@@ -138,6 +138,7 @@ fun RelayManagementScreen(
     }
 
     val supportedMethods by viewModel.supportedMethods.collectAsState()
+    val isAuthorized by viewModel.isAuthorized.collectAsState()
     val isLoading by viewModel.isLoading.collectAsState()
     val error by viewModel.error.collectAsState()
 
@@ -151,7 +152,16 @@ fun RelayManagementScreen(
         modifier = Modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
-                actions = {},
+                actions = {
+                    if (!isAuthorized && supportedMethods.isNotEmpty()) {
+                        Text(
+                            stringResource(R.string.relay_management_readonly),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(end = 16.dp),
+                        )
+                    }
+                },
                 title = {
                     Text(
                         stringResource(R.string.relay_management_title, relay.displayUrl()),

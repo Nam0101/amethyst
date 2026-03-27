@@ -34,6 +34,7 @@ import com.vitorpamplona.quartz.nip86RelayManagement.rpc.BannedEvent
 import com.vitorpamplona.quartz.nip86RelayManagement.rpc.BannedPubkey
 import com.vitorpamplona.quartz.nip86RelayManagement.rpc.BlockedIp
 import com.vitorpamplona.quartz.nip86RelayManagement.rpc.EventNeedingModeration
+import com.vitorpamplona.quartz.nip86RelayManagement.rpc.Nip86Method
 import com.vitorpamplona.quartz.nip86RelayManagement.rpc.Nip86Request
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
@@ -56,6 +57,21 @@ class RelayManagementViewModel(
     private val retriever: Nip86Retriever,
 ) : ViewModel() {
     val client = Nip86Client(relayUrl, signer)
+
+    companion object {
+        val READ_ONLY_METHODS =
+            persistentListOf(
+                Nip86Method.LIST_BANNED_PUBKEYS,
+                Nip86Method.LIST_ALLOWED_PUBKEYS,
+                Nip86Method.LIST_BANNED_EVENTS,
+                Nip86Method.LIST_EVENTS_NEEDING_MODERATION,
+                Nip86Method.LIST_ALLOWED_KINDS,
+                Nip86Method.LIST_BLOCKED_IPS,
+            )
+    }
+
+    private val _isAuthorized = MutableStateFlow(false)
+    val isAuthorized: StateFlow<Boolean> = _isAuthorized
 
     private val _supportedMethods = MutableStateFlow<ImmutableList<String>>(persistentListOf())
     val supportedMethods: StateFlow<ImmutableList<String>> = _supportedMethods
@@ -104,8 +120,14 @@ class RelayManagementViewModel(
             _error.value = null
             val response = retriever.execute(client, Nip86Request.supportedMethods())
             if (response.error != null) {
-                _error.value = response.error
+                if (response.error!!.startsWith("Unauthorized")) {
+                    _isAuthorized.value = false
+                    _supportedMethods.value = READ_ONLY_METHODS
+                } else {
+                    _error.value = response.error
+                }
             } else {
+                _isAuthorized.value = true
                 _supportedMethods.value = client.parseSupportedMethods(response)?.toImmutableList() ?: persistentListOf()
             }
             _isLoading.value = false
@@ -116,7 +138,9 @@ class RelayManagementViewModel(
         viewModelScope.launch {
             val response = retriever.execute(client, Nip86Request.listBannedPubkeys())
             if (response.error != null) {
-                _error.value = response.error
+                if (!response.error!!.startsWith("Unauthorized")) {
+                    _error.value = response.error
+                }
             } else {
                 _bannedPubkeys.value = client.parseBannedPubkeys(response) ?: emptyList()
             }
@@ -127,7 +151,9 @@ class RelayManagementViewModel(
         viewModelScope.launch {
             val response = retriever.execute(client, Nip86Request.listAllowedPubkeys())
             if (response.error != null) {
-                _error.value = response.error
+                if (!response.error!!.startsWith("Unauthorized")) {
+                    _error.value = response.error
+                }
             } else {
                 _allowedPubkeys.value = client.parseAllowedPubkeys(response) ?: emptyList()
             }
@@ -138,7 +164,9 @@ class RelayManagementViewModel(
         viewModelScope.launch {
             val response = retriever.execute(client, Nip86Request.listBannedEvents())
             if (response.error != null) {
-                _error.value = response.error
+                if (!response.error!!.startsWith("Unauthorized")) {
+                    _error.value = response.error
+                }
             } else {
                 _bannedEvents.value = client.parseBannedEvents(response) ?: emptyList()
             }
@@ -149,7 +177,9 @@ class RelayManagementViewModel(
         viewModelScope.launch {
             val response = retriever.execute(client, Nip86Request.listEventsNeedingModeration())
             if (response.error != null) {
-                _error.value = response.error
+                if (!response.error!!.startsWith("Unauthorized")) {
+                    _error.value = response.error
+                }
             } else {
                 _eventsNeedingModeration.value = client.parseEventsNeedingModeration(response) ?: emptyList()
             }
@@ -160,7 +190,9 @@ class RelayManagementViewModel(
         viewModelScope.launch {
             val response = retriever.execute(client, Nip86Request.listAllowedKinds())
             if (response.error != null) {
-                _error.value = response.error
+                if (!response.error!!.startsWith("Unauthorized")) {
+                    _error.value = response.error
+                }
             } else {
                 _allowedKinds.value = client.parseAllowedKinds(response) ?: emptyList()
             }
@@ -171,7 +203,9 @@ class RelayManagementViewModel(
         viewModelScope.launch {
             val response = retriever.execute(client, Nip86Request.listBlockedIps())
             if (response.error != null) {
-                _error.value = response.error
+                if (!response.error!!.startsWith("Unauthorized")) {
+                    _error.value = response.error
+                }
             } else {
                 _blockedIps.value = client.parseBlockedIps(response) ?: emptyList()
             }
