@@ -31,11 +31,12 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.MoveToInbox
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -69,6 +70,7 @@ class MessagesTabItem(
     val feedContentState: FeedContentState,
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MessagesTabHeader(
     pagerState: PagerState,
@@ -80,7 +82,7 @@ fun MessagesTabHeader(
     val coroutineScope = rememberCoroutineScope()
 
     Box(Modifier.fillMaxWidth()) {
-        TabRow(
+        PrimaryTabRow(
             containerColor = Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onBackground,
             selectedTabIndex = pagerState.currentPage,
