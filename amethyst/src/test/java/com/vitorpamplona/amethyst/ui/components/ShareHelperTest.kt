@@ -46,7 +46,6 @@ class ShareHelperTest {
         assertEquals(content, targetFile.readText())
         assertFalse(tempFile.exists())
 
-        targetFile.delete()
-        tempDir.delete()
+        tempDir.deleteRecursively()
     }
 }
